@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Classroom Timer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background-color: #f0f4f8;
+            color: #1a202c;
+            padding: 1rem;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 640px;
+            background-color: #ffffff;
+            border-radius: 1.5rem;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            padding: 2.5rem;
+            text-align: center;
+        }
+
+        h1 {
+            font-weight: 700;
+            color: #2c5282;
+            margin-bottom: 0.5rem;
+        }
+
+        #currentTime {
+            font-size: 3.5rem;
+            font-weight: 700;
+            color: #2d3748;
+        }
+
+        #nextAlarm {
+            font-size: 1.5rem;
+            color: #4a5568;
+            margin-top: 1rem;
+        }
+
+        #messageBox {
+            background-color: #e2f2ff;
+            color: #2c5282;
+            font-size: 1.5rem;
+            font-weight: 700;
+            padding: 1.5rem;
+            margin-top: 2rem;
+            border-radius: 1rem;
+            border: 2px solid #63b3ed;
+            display: none; /* Hidden by default */
+            animation: pulse 1.5s infinite;
+        }
+        
+        #loadingIndicator {
+            display: none;
+            margin-top: 1rem;
+            color: #2c5282;
+            font-style: italic;
+        }
+
+        #controls {
+            margin-top: 2rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .control-group {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .control-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .control-item span, .control-item label {
+            font-size: 1rem;
+            font-weight: 600;
+            color: #4a5568;
+        }
+
+        /* Custom toggle switch styling */
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 48px;
+            height: 28px;
+        }
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #ccc;
+            transition: .4s;
+            border-radius: 28px;
+        }
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 20px;
+            width: 20px;
+            left: 4px;
+            bottom: 4px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+        }
+        input:checked + .slider {
+            background-color: #63b3ed;
+        }
+        input:checked + .slider:before {
+            transform: translateX(20px);
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.02); }
+            100% { transform: scale(1); }
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 2rem;
+            }
+            #currentTime {
+                font-size: 2.5rem;
+            }
+            #nextAlarm, #messageBox {
+                font-size: 1.25rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>Classroom Timer</h1>
+        <div id="currentTime"></div>
+        <div id="nextAlarm"></div>
+        <div id="messageBox" class="hidden"></div>
+        <div id="loadingIndicator" class="hidden">Generating audio...</div>
+        <div id="controls">
+            <div class="control-group">
+                <div class="control-item">
+                    <span>Volume:</span>
+                    <input type="range" id="volumeControl" min="0" max="1" step="0.1" value="0.5" class="w-32">
+                </div>
+                <div class="control-item">
+                    <label for="alarmToggle">Enable Alarms:</label>
+                    <label class="switch">
+                        <input type="checkbox" id="alarmToggle" checked>
+                        <span class="slider"></span>
+                    </label>
+                </div>
+            </div>
+            <div class="control-group">
+                <div class="control-item">
+                    <label for="modeToggle">Use Voice Alarm:</label>
+                    <label class="switch">
+                        <input type="checkbox" id="modeToggle" checked>
+                        <span class="slider"></span>
+                    </label>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Array of preset times for the alarms (24-hour format)
+        const presetTimes = [
+            { hour: 8, minute: 45 },
+            { hour: 9, minute: 34 },
+            { hour: 10, minute: 23 },
+            { hour: 12, minute: 15 },
+            { hour: 13, minute: 54 },
+            { hour: 14, minute: 44 }
+        ];
+
+        // The custom message to display
+        const alarmMessage = "Okay students, it's time to clean up. Please wait for your group to be called.";
+
+        // Base64 encoded audio for a simple beep sound
+        const ringAudioData = "data:audio/wav;base64,UklGRl9uWl9XQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YUAAAIDeAABbTQEAb0wBAK8kAgC3/wEAh8UAAJ/fAAC38QAAn7cBAK4xAQDkPQEA42YBAPNMAQD5bQEBC8oBAPTFAADyWgEAAzYAAO23AgDz3wIAjK4CAIBuAgD6oQIAk58CAJy2AgCVsgIAg98BAICuAgD4jQEAzUoBAO1BAgC9hQIA+30CAMK4AgDQoQMA6oQDAM2eAwC80AMAoaoEANKtBAAEgAUAoJ0JAJy/CQCG7AkAAI4JAN+1BwDnvwcABK0JANu/BwDbtgYA9+ABAN/AAADh5QAAh58BAJOeAQDYxQEAr5wBAJC5AQDKtQEA0NkAAPTUAQDw0gEA194AAPK7AQDM1gAAr5sBAK6cAQD7mQEAm40BAMbEAACXlgEAnJ4BAJmJAQD9jwEAVWcBAKV6AQD6bAEARWMBAL2pBQC53wUAmXkFAL7TBQCLigUAb5oFANvPBQDf+wEAg/YBAPYNAgDb8QIA4s8CAM+vAgDg2wIAj7ACAP/FAgDXtAIAjM0CAP7BAgCj1gIAr/8CAMLNAgD+0AIAnNQCANTvAQDPzQMA9J8BAPeYAwDymQMA8KEDAO+TAwD3kgMA+JIDAPi/AgDOlQIA4qUCAOC+AgDW/gIA2N8CAP/7AQDo4gAABKUCACqVAQDYqQEAAKUBANyhAQDBpwIAhKoBAMSRAgAEnwEAaKUCAJCoAgCqqgEAo7ABAA+tAQCErgEAmKkBAISbAgCMtwIAhKcCAIChAgCgugEA944BAMXAAACxpwEAm4ABAN/NAgDq1AIAq8EBANTiAQDUugEAsN4CAKjFAgDU2wIAq7cBAK/AAgDR+wEA/LwCACXJAgAAAgIAALoCAACUAgAAgAIAAJ4CAAC5AgAA3AIAAJADAADeAgAAqAIAAKsCAABIAgAArwIAALMCAAC8AgAATwIAAJ4CAADoAwAA8QEAAOgAAAC6AQAAbQEAAF8BAABpAQAARQEAAFkBAAC+AwAA/gEAAKIDAACcAgAAgQIAAHICAACgAgAAsgIAAI0BAAC6/wEAAJwEANe5BAD41gEAu/YAAHjxAADg5QAAlPUAAK/zAACz2QAAyPcAALzYAACl0QAAvNQAANzRAADt4QAA6O8AAPXPAADR6QAA7O8AANy1AAD4uwAA7LIAALj2AAC21QAAydcAAKPYAADu3AAAw/UAAO7zAAC34AAA9fcAAOTPAADy0QAA/dYAANzMAADy3QAAy+kAAOTbAADN0gAA/fcAAM/fAAD34gAA8O4AALzsAAD87QAA+fcAAMrNAAD37gAA6PUAAMbYAAEAAAApAA==";
+        const ringAudio = new Audio(ringAudioData);
+        ringAudio.loop = true;
+
+        const currentTimeElement = document.getElementById('currentTime');
+        const nextAlarmElement = document.getElementById('nextAlarm');
+        const messageBoxElement = document.getElementById('messageBox');
+        const loadingIndicator = document.getElementById('loadingIndicator');
+        const alarmToggle = document.getElementById('alarmToggle');
+        const modeToggle = document.getElementById('modeToggle');
+        const volumeControl = document.getElementById('volumeControl');
+
+        const apiKey = "";
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`;
+
+        let alarmActive = false;
+        let currentAudio = null;
+        let speechTimeout = null;
+
+        const WAV_HEADER_SIZE = 44;
+
+        function base64ToArrayBuffer(base64) {
+            const binaryString = atob(base64);
+            const len = binaryString.length;
+            const bytes = new Uint8Array(len);
+            for (let i = 0; i < len; i++) {
+                bytes[i] = binaryString.charCodeAt(i);
+            }
+            return bytes.buffer;
+        }
+
+        function pcmToWav(pcmData, sampleRate) {
+            const dataLength = pcmData.length;
+            const buffer = new ArrayBuffer(WAV_HEADER_SIZE + dataLength * 2);
+            const view = new DataView(buffer);
+            const pcm16 = new Int16Array(buffer, WAV_HEADER_SIZE);
+
+            // WAV header
+            let offset = 0;
+            // "RIFF" chunk descriptor
+            view.setUint32(offset, 0x52494646, true);
+            offset += 4;
+            // File size (data length + header - 8)
+            view.setUint32(offset, 36 + dataLength * 2, true);
+            offset += 4;
+            // "WAVE" format
+            view.setUint32(offset, 0x57415645, true);
+            offset += 4;
+            // "fmt " sub-chunk
+            view.setUint32(offset, 0x666d7420, true);
+            offset += 4;
+            // Sub-chunk size (16 for PCM)
+            view.setUint32(offset, 16, true);
+            offset += 4;
+            // Audio format (1 for PCM)
+            view.setUint16(offset, 1, true);
+            offset += 2;
+            // Number of channels (1)
+            view.setUint16(offset, 1, true);
+            offset += 2;
+            // Sample rate
+            view.setUint32(offset, sampleRate, true);
+            offset += 4;
+            // Byte rate (sampleRate * numChannels * bytesPerSample)
+            view.setUint32(offset, sampleRate * 1 * 2, true);
+            offset += 4;
+            // Block align (numChannels * bytesPerSample)
+            view.setUint16(offset, 1 * 2, true);
+            offset += 2;
+            // Bits per sample
+            view.setUint16(offset, 16, true);
+            offset += 2;
+            // "data" sub-chunk
+            view.setUint32(offset, 0x64617461, true);
+            offset += 4;
+            // Data size
+            view.setUint32(offset, dataLength * 2, true);
+            offset += 4;
+
+            // Copy PCM data
+            for (let i = 0; i < dataLength; i++) {
+                pcm16[i] = pcmData[i];
+            }
+
+            return new Blob([buffer], { type: 'audio/wav' });
+        }
+
+
+        // Function to format time to 12-hour format
+        function formatTime(date) {
+            let hours = date.getHours();
+            let minutes = date.getMinutes();
+            let ampm = hours >= 12 ? 'PM' : 'AM';
+            hours = hours % 12;
+            hours = hours ? hours : 12; // The hour '0' should be '12'
+            minutes = minutes < 10 ? '0' + minutes : minutes;
+            return hours + ':' + minutes + ' ' + ampm;
+        }
+        
+        // Function to find the next upcoming alarm
+        function findNextAlarm(now) {
+            const nowMinutes = now.getHours() * 60 + now.getMinutes();
+            let nextAlarmMinutes = -1;
+            let nextAlarmTime = null;
+
+            for (const alarm of presetTimes) {
+                const alarmMinutes = alarm.hour * 60 + alarm.minute;
+                if (alarmMinutes > nowMinutes) {
+                    if (nextAlarmMinutes === -1 || alarmMinutes < nextAlarmMinutes) {
+                        nextAlarmMinutes = alarmMinutes;
+                        nextAlarmTime = alarm;
+                    }
+                }
+            }
+
+            // If no alarms left for today, find the first alarm for tomorrow
+            if (!nextAlarmTime) {
+                nextAlarmTime = presetTimes[0];
+            }
+
+            return nextAlarmTime;
+        }
+
+        function stopAudio() {
+            if (currentAudio) {
+                currentAudio.pause();
+                currentAudio.currentTime = 0;
+            }
+            if (speechTimeout) {
+                clearTimeout(speechTimeout);
+            }
+        }
+
+        function resetAlarmState() {
+            stopAudio();
+            messageBoxElement.classList.add('hidden');
+            loadingIndicator.classList.add('hidden');
+            alarmActive = false;
+        }
+
+        async function speakMessage() {
+            loadingIndicator.classList.remove('hidden');
+            messageBoxElement.textContent = alarmMessage;
+            messageBoxElement.classList.remove('hidden');
+            
+            let attempts = 0;
+            const maxAttempts = 5;
+            let delay = 1000; // 1 second
+            
+            while (attempts < maxAttempts) {
+                try {
+                    const payload = {
+                        contents: [{
+                            parts: [{ text: alarmMessage }]
+                        }],
+                        generationConfig: {
+                            responseModalities: ["AUDIO"],
+                            speechConfig: {
+                                voiceConfig: {
+                                    prebuiltVoiceConfig: { voiceName: "Kore" }
+                                }
+                            }
+                        },
+                        model: "gemini-2.5-flash-preview-tts"
+                    };
+
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+
+                    const result = await response.json();
+                    const part = result?.candidates?.[0]?.content?.parts?.[0];
+                    const audioData = part?.inlineData?.data;
+                    const mimeType = part?.inlineData?.mimeType;
+
+                    if (audioData && mimeType && mimeType.startsWith("audio/")) {
+                        const match = mimeType.match(/rate=(\d+)/);
+                        const sampleRate = match ? parseInt(match[1], 10) : 16000;
+
+                        const pcmData = new Int16Array(base64ToArrayBuffer(audioData));
+                        const wavBlob = pcmToWav(pcmData, sampleRate);
+                        const audioUrl = URL.createObjectURL(wavBlob);
+
+                        stopAudio();
+                        currentAudio = new Audio(audioUrl);
+                        currentAudio.volume = volumeControl.value;
+                        currentAudio.play();
+
+                        // Clean up after the audio finishes
+                        currentAudio.onended = () => {
+                            resetAlarmState();
+                            URL.revokeObjectURL(audioUrl);
+                        };
+                        loadingIndicator.classList.add('hidden');
+                        return; // Exit loop on success
+                    } else {
+                        throw new Error('Invalid audio data received from API');
+                    }
+                } catch (error) {
+                    console.error('Error fetching TTS audio:', error);
+                    attempts++;
+                    if (attempts < maxAttempts) {
+                        await new Promise(res => setTimeout(res, delay));
+                        delay *= 2; // Exponential backoff
+                    }
+                }
+            }
+            // If all attempts fail
+            resetAlarmState();
+        }
+
+        function playRing() {
+            stopAudio();
+            currentAudio = ringAudio;
+            currentAudio.volume = volumeControl.value;
+            currentAudio.play();
+            messageBoxElement.textContent = alarmMessage;
+            messageBoxElement.classList.remove('hidden');
+
+            speechTimeout = setTimeout(() => {
+                resetAlarmState();
+            }, 60000); // 60 seconds
+        }
+
+        // Main timer function
+        function setAlarm() {
+            const now = new Date();
+            const nextAlarmTime = findNextAlarm(now);
+            
+            // Check if it's the right time for an alarm
+            const isAlarmTime = now.getHours() === nextAlarmTime.hour && now.getMinutes() === nextAlarmTime.minute;
+            
+            // Display current time
+            currentTimeElement.textContent = formatTime(now);
+
+            // Display next alarm time
+            const nextAlarmDate = new Date();
+            nextAlarmDate.setHours(nextAlarmTime.hour, nextAlarmTime.minute, 0);
+            nextAlarmElement.textContent = `Next clean up time: ${formatTime(nextAlarmDate)}`;
+
+            // Check if alarm should be triggered
+            if (isAlarmTime && alarmToggle.checked && !alarmActive) {
+                alarmActive = true;
+                const useSpeech = modeToggle.checked;
+
+                if (useSpeech) {
+                    speakMessage();
+                } else {
+                    playRing();
+                }
+
+            } else if (!isAlarmTime && alarmActive) {
+                // A way to reset if we happen to be running on the minute and the timer is still active
+                resetAlarmState();
+            }
+
+            // Update every second
+            setTimeout(setAlarm, 1000);
+        }
+
+        // Event listener for volume control
+        volumeControl.addEventListener('input', (e) => {
+            if (currentAudio) {
+                currentAudio.volume = e.target.value;
+            } else {
+                ringAudio.volume = e.target.value;
+            }
+        });
+
+        // Event listener for main alarm toggle
+        alarmToggle.addEventListener('change', () => {
+            if (!alarmToggle.checked && alarmActive) {
+                resetAlarmState();
+            }
+        });
+        
+        // Start the timer when the window loads
+        window.onload = function() {
+            setAlarm();
+        };
+
+    </script>
+</body>
+</html>
