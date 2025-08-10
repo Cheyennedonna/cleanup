@@ -66,6 +66,28 @@
             color: #2c5282;
             font-style: italic;
         }
+        
+        #startButton {
+            background-color: #4CAF50; /* Green */
+            border: none;
+            color: white;
+            padding: 15px 32px;
+            text-align: center;
+            text-decoration: none;
+            display: inline-block;
+            font-size: 16px;
+            margin: 4px 2px;
+            cursor: pointer;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            transition: all 0.3s ease;
+        }
+
+        #startButton:hover {
+            background-color: #45a049;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 8px rgba(0,0,0,0.15);
+        }
 
         #controls {
             margin-top: 2rem;
@@ -159,11 +181,12 @@
 
     <div class="container">
         <h1>Classroom Timer</h1>
-        <div id="currentTime"></div>
+        <div id="currentTime">Press "Start Timer" to begin</div>
         <div id="nextAlarm"></div>
+        <button id="startButton">Start Timer</button>
         <div id="messageBox" class="hidden"></div>
         <div id="loadingIndicator" class="hidden">Generating audio...</div>
-        <div id="controls">
+        <div id="controls" class="hidden">
             <div class="control-group">
                 <div class="control-item">
                     <span>Volume:</span>
@@ -204,7 +227,7 @@
         const alarmMessage = "Okay students, it's time to clean up. Please wait for your group to be called.";
 
         // Base64 encoded audio for a simple beep sound
-        const ringAudioData = "data:audio/wav;base64,UklGRl9uWl9XQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YUAAAIDeAABbTQEAb0wBAK8kAgC3/wEAh8UAAJ/fAAC38QAAn7cBAK4xAQDkPQEA42YBAPNMAQD5bQEBC8oBAPTFAADyWgEAAzYAAO23AgDz3wIAjK4CAIBuAgD6oQIAk58CAJy2AgCVsgIAg98BAICuAgD4jQEAzUoBAO1BAgC9hQIA+30CAMK4AgDQoQMA6oQDAM2eAwC80AMAoaoEANKtBAAEgAUAoJ0JAJy/CQCG7AkAAI4JAN+1BwDnvwcABK0JANu/BwDbtgYA9+ABAN/AAADh5QAAh58BAJOeAQDYxQEAr5wBAJC5AQDKtQEA0NkAAPTUAQDw0gEA194AAPK7AQDM1gAAr5sBAK6cAQD7mQEAm40BAMbEAACXlgEAnJ4BAJmJAQD9jwEAVWcBAKV6AQD6bAEARWMBAL2pBQC53wUAmXkFAL7TBQCLigUAb5oFANvPBQDf+wEAg/YBAPYNAgDb8QIA4s8CAM+vAgDg2wIAj7ACAP/FAgDXtAIAjM0CAP7BAgCj1gIAr/8CAMLNAgD+0AIAnNQCANTvAQDPzQMA9J8BAPeYAwDymQMA8KEDAO+TAwD3kgMA+JIDAPi/AgDOlQIA4qUCAOC+AgDW/gIA2N8CAP/7AQDo4gAABKUCACqVAQDYqQEAAKUBANyhAQDBpwIAhKoBAMSRAgAEnwEAaKUCAJCoAgCqqgEAo7ABAA+tAQCErgEAmKkBAISbAgCMtwIAhKcCAIChAgCgugEA944BAMXAAACxpwEAm4ABAN/NAgDq1AIAq8EBANTiAQDUugEAsN4CAKjFAgDU2wIAq7cBAK/AAgDR+wEA/LwCACXJAgAAAgIAALoCAACUAgAAgAIAAJ4CAAC5AgAA3AIAAJADAADeAgAAqAIAAKsCAABIAgAArwIAALMCAAC8AgAATwIAAJ4CAADoAwAA8QEAAOgAAAC6AQAAbQEAAF8BAABpAQAARQEAAFkBAAC+AwAA/gEAAKIDAACcAgAAgQIAAHICAACgAgAAsgIAAI0BAAC6/wEAAJwEANe5BAD41gEAu/YAAHjxAADg5QAAlPUAAK/zAACz2QAAyPcAALzYAACl0QAAvNQAANzRAADt4QAA6O8AAPXPAADR6QAA7O8AANy1AAD4uwAA7LIAALj2AAC21QAAydcAAKPYAADu3AAAw/UAAO7zAAC34AAA9fcAAOTPAADy0QAA/dYAANzMAADy3QAAy+kAAOTbAADN0gAA/fcAAM/fAAD34gAA8O4AALzsAAD87QAA+fcAAMrNAAD37gAA6PUAAMbYAAEAAAApAA==";
+        const ringAudioData = "data:audio/wav;base64,UklGRl9uWl9XQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YUAAAIDeAABbTQEAb0wBAK8kAgC3/wEAh8UAAJ/fAAC38QAAn7cBAK4xAQDkPQEA42YBAPNMAQD5bQEBC8oBAPTFAADyWgEAAzYAAO23AgDz3wIAjK4CAIBuAgD6oQIAk58CAJy2AgCVsgIAg98BAICuAgD4jQEAzUoBAO1BAgC9hQIA+30CAMK4AgDQoQMA6oQDAM2eAwC80AMAoaoEANKtBAAEgAUAoJ0JAJy/CQCG7AkAAI4JAN+1BwDnvwcABK0JANu/BwDbtgYA9+ABAN/AAADh5QAAh58BAJOeAQDYxQEAr5wBAJC5AQDKtQEA0NkAAPTUAQDw0gEA194AAPK7AQDM1gAAr5sBAK6cAQD7mQEAm40BAMbEAACXlgEAnJ4BAJmJAQD9jwEAVWcBAKV6AQD6bAEARWMBAL2pBQC53wUAmXkFAL7TBQCLigUAb5oFANvPBQDf+wEAg/YBAPYNAgDb8QIA4s8CAM+vAgDg2wIAj7ACAP/FAgDXtAIAjM0CAP7BAgCj1gIAr/8CAMLNAgD+0AIAnNQCANTvAQDPzQMA9J8BAPeYAwCymQMA8KEDAO+TAwD3kgMA+JIDAPi/AgDOlQIA4qUCAOC+AgDW/gIA2N8CAP/7AQDo4gEAAKUCACqVAQDYqQEAAKUBANyhAQDBpwIAhKoBAMSRAgAEnwEAaKUCAJCoAgCqqgEAo7ABAA+tAQCErgEAmKkBAISbAgCMtwIAhKcCAIChAgCgugEA944BAMXAAACxpwEAm4ABAN/NAgDq1AIAq8EBANTiAQDUugEAsN4CAKjFAgDU2wIAq7cBAK/AAgDR+wEA/LwCACXJAgAAAgIAALoCAACUAgAAgAIAAJ4CAAC5AgAA3AIAAJADAADeAgAAqAIAAKsCAABIAgAArwIAALMCAAC8AgAATwIAAJ4CAADoAwAA8QEAAOgAAAC6AQAAbQEAAF8BAABpAQAARQEAAFkBAAC+AwAA/gEAAKIDAACcAgAAgQIAAHICAACgAgAAsgIAAI0BAAC6/wEAAJwEANe5BAD41gEAu/YAAHjxAADg5QAAlPUAAK/zAACz2QAAyPcAALzYAACl0QAAvNQAANzRAADt4QAA6O8AAPXPAADR6QAA7O8AANy1AAD4uwAA7LIAALj2AAC21QAAydcAAKPYAADu3AAAw/UAAO7zAAC34AAA9fcAAOTPAADy0QAA/dYAANzMAADy3QAAy+kAAOTbAADN0gAA/fcAAM/fAAD34gAA8O4AALzsAAD87QAA+fcAAMrNAAD37gAA6PUAAMbYAAEAAAApAA==";
         const ringAudio = new Audio(ringAudioData);
         ringAudio.loop = true;
 
@@ -212,6 +235,8 @@
         const nextAlarmElement = document.getElementById('nextAlarm');
         const messageBoxElement = document.getElementById('messageBox');
         const loadingIndicator = document.getElementById('loadingIndicator');
+        const startButton = document.getElementById('startButton');
+        const controls = document.getElementById('controls');
         const alarmToggle = document.getElementById('alarmToggle');
         const modeToggle = document.getElementById('modeToggle');
         const volumeControl = document.getElementById('volumeControl');
@@ -470,6 +495,13 @@
             setTimeout(setAlarm, 1000);
         }
 
+        // Function to start the timer
+        function startTimer() {
+            startButton.classList.add('hidden');
+            controls.classList.remove('hidden');
+            setAlarm();
+        }
+
         // Event listener for volume control
         volumeControl.addEventListener('input', (e) => {
             if (currentAudio) {
@@ -486,10 +518,8 @@
             }
         });
         
-        // Start the timer when the window loads
-        window.onload = function() {
-            setAlarm();
-        };
+        // Event listener for start button
+        startButton.addEventListener('click', startTimer);
 
     </script>
 </body>
